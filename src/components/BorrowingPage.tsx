@@ -17,6 +17,7 @@ import { formatUsdFromCents } from "../utils/formatCurrency";
 
 type BorrowingProps = {
     user: User | undefined;
+    availableLiquidity: bigint;
     isSyncingSession: boolean;
     onSyncSession: () => Promise<void>;
 };
@@ -29,6 +30,7 @@ const borrowingCalculator = new BorrowingCalculator(priceOracle);
 
 export function BorrowingPage({
     user,
+    availableLiquidity,
     isSyncingSession,
     onSyncSession,
 }: BorrowingProps) {
@@ -44,9 +46,13 @@ export function BorrowingPage({
     const requiredCollateral = requiredCollateralUnits !== null && collateralAsset
         ? formatUnits(requiredCollateralUnits, collateralAsset.decimals)
         : "";
-    const maximumBorrowUnits = preview?.maximumBorrowUnits ?? 0n;
+    const maximumBorrowUnits = preview
+        ? minBigInt(preview.maximumBorrowUnits, availableLiquidity)
+        : 0n;
     const maximumBorrowAsset = TUSDC_ASSET.withBalance(maximumBorrowUnits);
     const exceedsMaximumBorrow = preview?.exceedsMaximumBorrow ?? false;
+    const exceedsPoolLiquidity = borrowedAmountUnits !== null
+        && borrowedAmountUnits > availableLiquidity;
 
     useEffect(() => {
         if (!collateralAsset) return;
@@ -83,6 +89,11 @@ export function BorrowingPage({
 
         if (borrowedAmountUnits === null) {
             setMessage("Veuillez saisir un montant valide.");
+            return;
+        }
+
+        if (exceedsPoolLiquidity) {
+            setMessage("Le montant dépasse la liquidité disponible dans le pool.");
             return;
         }
 
@@ -146,7 +157,7 @@ export function BorrowingPage({
                         </div>
                         <BalancePercentageButtons
                             asset={maximumBorrowAsset}
-                            disabled={isFormDisabled}
+                            disabled={isFormDisabled || !preview}
                             onSelect={(percentage) => {
                                 setBorrowedAmount(
                                     maximumBorrowAsset.atPercentage(percentage).formatBalance(),
@@ -155,9 +166,8 @@ export function BorrowingPage({
                             }}
                         />
                         <div className="form-text">
-                            Emprunt maximal disponible : {accountPosition
-                                ? `${formatUnits(accountPosition.availableToBorrow, TUSDC_ASSET.decimals)} ${TUSDC_ASSET.symbol}`
-                                : "—"}
+                            Emprunt maximal selon la garantie et la liquidité :{" "}
+                            {TUSDC_ASSET.withBalance(maximumBorrowUnits).toString()}
                         </div>
                     </div>
 
@@ -190,11 +200,21 @@ export function BorrowingPage({
                             Le montant demandé dépasse la limite de 75 % de votre solde en garantie.
                         </p>
                     )}
+                    {exceedsPoolLiquidity && (
+                        <p className="alert alert-warning" role="alert">
+                            Le montant demandé dépasse la liquidité disponible dans le pool.
+                        </p>
+                    )}
 
                     <button
                         className="btn btn-primary w-100"
                         type="submit"
-                        disabled={isFormDisabled || exceedsMaximumBorrow}
+                        disabled={
+                            isFormDisabled
+                            || !preview
+                            || exceedsMaximumBorrow
+                            || exceedsPoolLiquidity
+                        }
                     >
                         {isSending ? "Transaction en cours..." : isSyncingSession ? "Synchronisation..." : "Soumettre"}
                     </button>
@@ -208,4 +228,8 @@ export function BorrowingPage({
             </div>
         </section>
     );
+}
+
+function minBigInt(first: bigint, second: bigint): bigint {
+    return first < second ? first : second;
 }
