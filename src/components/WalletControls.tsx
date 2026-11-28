@@ -19,6 +19,10 @@ export function WalletControls({
 }: WalletControlsProps) {
   const isConnected = accounts.length > 0;
 
+  const handleCopyAddress = async () => {
+    await navigator.clipboard.writeText(selectedAddress);
+  };
+
   return (
     <div className="d-flex align-items-center justify-content-end gap-2 flex-wrap">
       {isConnected ? (
@@ -35,6 +39,22 @@ export function WalletControls({
               </option>
             ))}
           </select>
+          <button
+            className="btn btn-outline-secondary btn-sm p-2"
+            type="button"
+            onClick={handleCopyAddress}
+            disabled={isConnecting || !selectedAddress}
+          >
+            <svg
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="currentColor"
+            >
+              <path d="M4 2a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V2zm2-1a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H6zM2 3a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-1h-1v1a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h1V3H2z" />
+            </svg>
+          </button>
           <button
             className="btn btn-outline-secondary text-nowrap"
             type="button"

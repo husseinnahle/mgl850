@@ -8,12 +8,11 @@ import { TUSDC_ASSET } from "../models/Asset";
 import type { User } from "../models/User";
 import {
     BorrowingCalculator,
-    MAX_CRYPTO_LTV_PERCENT,
     type BorrowingQuote,
 } from "../services/BorrowingCalculator";
 import { priceOracle } from "../services/PriceOracle";
 import { protocolService } from "../services/ProtocolService";
-import { formatUsdFromCents } from "../utils/formatCurrency";
+import { formatUsdFromCents } from "../utils/formatters";
 
 type BorrowingProps = {
     user: User | undefined;
@@ -166,14 +165,14 @@ export function BorrowingPage({
                             }}
                         />
                         <div className="form-text">
-                            Emprunt maximal selon la garantie et la liquidité :{" "}
+                            Emprunt maximal :{" "}
                             {TUSDC_ASSET.withBalance(maximumBorrowUnits).toString()}
                         </div>
                     </div>
 
                     <div className="mb-4">
                         <label className="form-label" htmlFor="borrowing-collateral-amount">
-                            Garantie nécessaire (LTV maximal : {String(MAX_CRYPTO_LTV_PERCENT)}%)
+                            Garantie nécessaire
                         </label>
                         <div className="input-group">
                             <input

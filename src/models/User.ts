@@ -1,4 +1,5 @@
 import { Portfolio } from "./Portfolio";
+import { formatAddress } from "../utils/formatters";
 
 export class User {
   public readonly address: string;
@@ -10,9 +11,6 @@ export class User {
   }
 
   formatAddress(): string {
-    const prefix = this.address.slice(0, 7);
-    const suffix = this.address.slice(-5);
-    return `${prefix}...${suffix}`;
+    return formatAddress(this.address);
   }
-
 }

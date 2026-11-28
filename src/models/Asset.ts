@@ -27,7 +27,7 @@ export class Asset {
     }
 
     formatBalance(): string {
-        return formatUnits(this.balance, this.decimals);
+        return Number(formatUnits(this.balance, this.decimals)).toFixed(2);
     }
 
     parseAmount(value: string): bigint | null {
@@ -42,7 +42,7 @@ export class Asset {
     }
 
     toString(): string {
-        return `${Number(this.formatBalance()).toFixed(2)} ${this.symbol}`;
+        return `${this.formatBalance()} ${this.symbol}`;
     }
 }
 

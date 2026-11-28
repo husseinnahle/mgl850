@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { BorrowingPage } from './components/BorrowingPage'
+import { DashboardPage } from './components/dashboard/DashboardPage'
 import { FaucetPage } from './components/FaucetPage'
 import { LendingPage } from './components/LendingPage'
 import { Navigation } from './components/Navigation'
 import { pages, type PageId } from './models/pageConfig'
-import { TransactionList } from './components/TransactionList'
 import { WalletControls } from './components/WalletControls'
 import { useWallet } from './hooks/useWallet'
 
@@ -52,8 +52,10 @@ function App() {
         ) : (
           <>
             {currentPage === 'dashboard' && (
-              <TransactionList
-                transactions={selectedAccount.portfolio.transactions}
+              <DashboardPage
+                user={selectedAccount}
+                marketState={session.marketState}
+                isSyncingSession={wallet.isSyncingSession}
               />
             )}
             {currentPage === 'lend' && (
@@ -68,6 +70,7 @@ function App() {
               <BorrowingPage
                 key={session.selectedAddress}
                 user={selectedAccount}
+                availableLiquidity={session.marketState.pool.availableLiquidity}
                 isSyncingSession={wallet.isSyncingSession}
                 onSyncSession={wallet.syncSession}
               />
