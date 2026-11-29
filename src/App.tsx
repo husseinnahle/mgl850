@@ -62,6 +62,7 @@ function App() {
               <LendingPage
                 key={session.selectedAddress}
                 user={selectedAccount}
+                poolState={session.marketState.pool}
                 isSyncingSession={wallet.isSyncingSession}
                 onSyncSession={wallet.syncSession}
               />

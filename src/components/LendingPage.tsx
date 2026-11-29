@@ -2,17 +2,24 @@ import { useState, type SubmitEvent } from "react";
 import { BalancePercentageButtons } from "./BalancePercentageButtons";
 import { PortfolioAssetField } from "./PortfolioAssetField";
 import { useTimedMessage } from "../hooks/useTimedMessage";
+import { TUSDC_ASSET } from "../models/Asset";
+import type { LendingPoolState } from "../models/LendingPoolState";
 import type { User } from "../models/User";
 import { protocolService } from "../services/ProtocolService";
+import { formatPercentage } from "../utils/formatters";
 
 type LendingProps = {
     user: User | undefined;
+    poolState: LendingPoolState;
     isSyncingSession: boolean;
     onSyncSession: () => Promise<void>;
 };
 
+const WAD = 10n ** 18n;
+
 export function LendingPage({
     user,
+    poolState,
     isSyncingSession,
     onSyncSession,
 }: LendingProps) {
@@ -21,6 +28,10 @@ export function LendingPage({
     const [message, setMessage] = useTimedMessage();
     const syncedAsset = user?.portfolio.findAssetBySymbol("tUSDC") ?? null;
     const isFormDisabled = !user || !syncedAsset || isSyncingSession;
+    const amountUnits = syncedAsset?.parseAmount(amount) ?? null;
+    const estimatedAnnualEarnings = amountUnits === null
+        ? 0n
+        : amountUnits * poolState.supplyRate / WAD;
 
     const applyBalancePercentage = (percentage: number) => {
         if (!syncedAsset) return;
@@ -33,8 +44,8 @@ export function LendingPage({
         if (!user || !syncedAsset || isSyncingSession) {
             return;
         }
-        const amountUnits = syncedAsset.parseAmount(amount);
-        if (amountUnits === null) {
+        const depositAmountUnits = syncedAsset.parseAmount(amount);
+        if (depositAmountUnits === null) {
             setMessage("Montant invalide.");
             return;
         }
@@ -42,7 +53,7 @@ export function LendingPage({
         setIsSending(true);
         setMessage("");
         try {
-            await protocolService.deposit(amountUnits, user.address);
+            await protocolService.deposit(depositAmountUnits, user.address);
             setMessage("Dépôt confirmé.");
             await onSyncSession();
         } catch (error) {
@@ -92,6 +103,13 @@ export function LendingPage({
                             disabled={isFormDisabled || isSending}
                             onSelect={applyBalancePercentage}
                         />
+                        {amountUnits !== null && (
+                            <div className="form-text mt-2">
+                                Rendement annualisé estimé au taux actuel (
+                                {formatPercentage(poolState.supplyRate)}) environ{" "}
+                                {TUSDC_ASSET.withBalance(estimatedAnnualEarnings).toString()} par an.
+                            </div>
+                        )}
                     </div>
 
                     <button
