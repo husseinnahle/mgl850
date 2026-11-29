@@ -128,17 +128,36 @@ export function BorrowingPage({
 
         setIsSending(true);
         setMessage("");
+        let collateralDeposited = false;
         try {
             await protocolService.depositCollateral(
                 requiredCollateralUnits,
                 user.address,
             );
+            collateralDeposited = true;
             await protocolService.borrow(borrowedAmountUnits, user.address);
             setBorrowedAmount("");
             setMessage("Emprunt confirmé.");
         } catch (error) {
             const reason = error instanceof Error ? error.message : "Erreur inconnue.";
-            setMessage(`La transaction a échoué : ${reason}`);
+            if (!collateralDeposited) {
+                setMessage(`Le dépôt de garantie a échoué : ${reason}`);
+            } else {
+                try {
+                    await protocolService.withdrawCollateral(
+                        requiredCollateralUnits,
+                        user.address,
+                    );
+                    setMessage(`L'emprunt a échoué : ${reason}. La garantie déposée a été retirée.`);
+                } catch (withdrawError) {
+                    const withdrawReason = withdrawError instanceof Error
+                        ? withdrawError.message
+                        : "Erreur inconnue.";
+                    setMessage(
+                        `L'emprunt a échoué : ${reason}. Le retrait automatique de la garantie a aussi échoué : ${withdrawReason}.`,
+                    );
+                }
+            }
         } finally {
             await onSyncSession();
             setIsSending(false);

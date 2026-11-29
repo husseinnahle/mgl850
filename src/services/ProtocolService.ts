@@ -96,6 +96,15 @@ export class SepoliaProtocolService {
     return transaction.hash;
   }
 
+  async withdrawCollateral(amount: bigint, address: string): Promise<string> {
+    const pool = await this.getLendingPool(address);
+    const transaction = (await pool.withdrawCollateral(
+      amount,
+    )) as ContractTransactionResponse;
+    await transaction.wait();
+    return transaction.hash;
+  }
+
   async borrow(amount: bigint, address: string): Promise<string> {
     const pool = await this.getLendingPool(address);
     const transaction = (await pool.borrow(

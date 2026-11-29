@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-export function useTimedMessage(duration = 3000): [string, (message: string) => void] {
+export function useTimedMessage(duration = 7000): [string, (message: string) => void] {
     const [message, setMessage] = useState("");
 
     useEffect(() => {
