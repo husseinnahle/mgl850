@@ -23,6 +23,7 @@ type BorrowingProps = {
 
 type BorrowingPreview = BorrowingQuote & {
     collateralPriceInCents: bigint | null;
+    quotedBorrowAmountUnits: bigint | null;
 };
 
 const borrowingCalculator = new BorrowingCalculator(priceOracle);
@@ -41,21 +42,27 @@ export function BorrowingPage({
     const collateralAsset = user?.portfolio.findAssetBySymbol("tETH") ?? null;
     const isFormDisabled = !user || !collateralAsset || isSyncingSession || isSending;
     const borrowedAmountUnits = TUSDC_ASSET.parseAmount(borrowedAmount);
-    const requiredCollateralUnits = preview?.requiredCollateralUnits ?? null;
+    const previewIsCurrent = preview?.quotedBorrowAmountUnits === borrowedAmountUnits;
+    const currentPreview = previewIsCurrent ? preview : null;
+    const requiredCollateralUnits = currentPreview?.requiredCollateralUnits ?? null;
     const requiredCollateral = requiredCollateralUnits !== null && collateralAsset
         ? formatUnits(requiredCollateralUnits, collateralAsset.decimals)
         : "";
-    const maximumBorrowUnits = preview
-        ? minBigInt(preview.maximumBorrowUnits, availableLiquidity)
+    const maximumBorrowUnits = currentPreview
+        ? minBigInt(currentPreview.maximumBorrowUnits, availableLiquidity)
         : 0n;
     const maximumBorrowAsset = TUSDC_ASSET.withBalance(maximumBorrowUnits);
-    const exceedsMaximumBorrow = preview?.exceedsMaximumBorrow ?? false;
+    const exceedsMaximumBorrow = currentPreview?.exceedsMaximumBorrow ?? false;
     const exceedsPoolLiquidity = borrowedAmountUnits !== null
         && borrowedAmountUnits > availableLiquidity;
+    const exceedsCollateralBalance = requiredCollateralUnits !== null
+        && collateralAsset !== null
+        && requiredCollateralUnits > collateralAsset.balance;
 
     useEffect(() => {
         if (!collateralAsset) return;
 
+        let isCurrent = true;
         void Promise.all([
             borrowingCalculator.quote(
                 borrowedAmountUnits,
@@ -66,9 +73,11 @@ export function BorrowingPage({
         ]).then(([quote, collateralPrice]) => {
             const maximumBorrowUnits =
                 quote.maximumBorrowUnits + (accountPosition?.availableToBorrow ?? 0n);
+            if (!isCurrent) return;
             setPreview({
                 ...quote,
                 maximumBorrowUnits,
+                quotedBorrowAmountUnits: borrowedAmountUnits,
                 exceedsMaximumBorrow:
                     borrowedAmountUnits !== null
                     && borrowedAmountUnits > maximumBorrowUnits,
@@ -77,9 +86,15 @@ export function BorrowingPage({
                     : null,
             });
         }).catch(() => {
-            setMessage("Impossible de récupérer les informations de prêt.");
+            if (isCurrent) {
+                setPreview(null);
+                setMessage("Impossible de récupérer les informations de prêt.");
+            }
         });
 
+        return () => {
+            isCurrent = false;
+        };
     }, [accountPosition?.availableToBorrow, borrowedAmountUnits, collateralAsset, setMessage]);
 
     const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
@@ -88,6 +103,11 @@ export function BorrowingPage({
 
         if (borrowedAmountUnits === null) {
             setMessage("Veuillez saisir un montant valide.");
+            return;
+        }
+
+        if (!currentPreview) {
+            setMessage("Veuillez attendre la mise à jour du calcul avant de soumettre.");
             return;
         }
 
@@ -101,6 +121,11 @@ export function BorrowingPage({
             return;
         }
 
+        if (exceedsCollateralBalance) {
+            setMessage("Votre solde en tETH est insuffisant pour déposer la garantie requise.");
+            return;
+        }
+
         setIsSending(true);
         setMessage("");
         try {
@@ -109,6 +134,7 @@ export function BorrowingPage({
                 user.address,
             );
             await protocolService.borrow(borrowedAmountUnits, user.address);
+            setBorrowedAmount("");
             setMessage("Emprunt confirmé.");
         } catch (error) {
             const reason = error instanceof Error ? error.message : "Erreur inconnue.";
@@ -156,7 +182,7 @@ export function BorrowingPage({
                         </div>
                         <BalancePercentageButtons
                             asset={maximumBorrowAsset}
-                            disabled={isFormDisabled || !preview}
+                            disabled={isFormDisabled || !currentPreview}
                             onSelect={(percentage) => {
                                 setBorrowedAmount(
                                     maximumBorrowAsset.atPercentage(percentage).formatBalance(),
@@ -188,9 +214,9 @@ export function BorrowingPage({
                             </span>
                         </div>
                         <div className="form-text">
-                            1 {collateralAsset?.symbol ?? "tETH"} = {preview?.collateralPriceInCents == null
+                            1 {collateralAsset?.symbol ?? "tETH"} = {currentPreview?.collateralPriceInCents == null
                                 ? "Prix indisponible"
-                                : formatUsdFromCents(preview.collateralPriceInCents)}
+                                : formatUsdFromCents(currentPreview.collateralPriceInCents)}
                         </div>
                     </div>
 
@@ -204,15 +230,21 @@ export function BorrowingPage({
                             Le montant demandé dépasse la liquidité disponible dans le pool.
                         </p>
                     )}
+                    {exceedsCollateralBalance && (
+                        <p className="alert alert-warning" role="alert">
+                            Le solde en tETH est insuffisant pour déposer la garantie requise.
+                        </p>
+                    )}
 
                     <button
                         className="btn btn-primary w-100"
                         type="submit"
                         disabled={
                             isFormDisabled
-                            || !preview
+                            || !currentPreview
                             || exceedsMaximumBorrow
                             || exceedsPoolLiquidity
+                            || exceedsCollateralBalance
                         }
                     >
                         {isSending ? "Transaction en cours..." : isSyncingSession ? "Synchronisation..." : "Soumettre"}

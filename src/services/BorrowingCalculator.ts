@@ -1,7 +1,7 @@
 import type { Asset } from "../models/Asset";
 import type { PriceOracle } from "./PriceOracle";
 
-export const MAX_CRYPTO_LTV_PERCENT = 75n;
+export const MAX_CRYPTO_LTV_PERCENT = 75n;  // TODO: Extraire la constante du smart contract
 
 export type BorrowingQuote = {
     maximumBorrowUnits: bigint; // Le montant maximum pouvant être emprunté
