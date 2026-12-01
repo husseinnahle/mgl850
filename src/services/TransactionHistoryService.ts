@@ -227,8 +227,13 @@ export class TransactionHistoryService {
     ) {
       const toBlock = Math.min(fromBlock + maxRange - 1, latestBlock);
       const filter = { address, fromBlock, toBlock, topics };
-      const chunkLogs = await provider.getLogs(filter);
-      logs.push(...chunkLogs);
+      try {
+        const chunkLogs = await provider.getLogs(filter);
+        logs.push(...chunkLogs);
+      } catch (error) {
+        fromBlock -= maxRange + 1; 
+        continue;
+      }
     }
     return logs;
   }
