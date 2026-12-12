@@ -3,6 +3,7 @@ import { BorrowingPage } from './components/BorrowingPage'
 import { DashboardPage } from './components/dashboard/DashboardPage'
 import { FaucetPage } from './components/FaucetPage'
 import { LendingPage } from './components/LendingPage'
+import { LiquidationPage } from './components/LiquidationPage'
 import { Navigation } from './components/Navigation'
 import { pages, type PageId } from './models/pageConfig'
 import { WalletControls } from './components/WalletControls'
@@ -73,6 +74,15 @@ function App() {
                 user={selectedAccount}
                 availableLiquidity={session.marketState.pool.availableLiquidity}
                 borrowRate={session.marketState.pool.borrowRate}
+                isSyncingSession={wallet.isSyncingSession}
+                onSyncSession={wallet.syncSession}
+              />
+            )}
+            {currentPage === 'liquidate' && (
+              <LiquidationPage
+                key={session.selectedAddress}
+                user={selectedAccount}
+                borrowerPositions={session.marketState.borrowerPositions}
                 isSyncingSession={wallet.isSyncingSession}
                 onSyncSession={wallet.syncSession}
               />

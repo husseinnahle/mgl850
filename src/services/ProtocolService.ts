@@ -14,6 +14,11 @@ import { Portfolio } from "../models/Portfolio";
 import { getEthereumProvider } from "../utils/ethereumProvider";
 import { transactionHistoryService } from "./TransactionHistoryService";
 
+export type LiquidationPreview = {
+  collateralSeized: bigint;
+  bonusValue: bigint;
+};
+
 export class SepoliaProtocolService {
   private readonly chainId = BigInt(deployments.chainId);
   private readonly chainName = "Sepolia";
@@ -86,6 +91,15 @@ export class SepoliaProtocolService {
     return transaction.hash;
   }
 
+  async withdraw(amount: bigint, address: string): Promise<string> {
+    const pool = await this.getLendingPool(address);
+    const transaction = (await pool.withdraw(
+      amount,
+    )) as ContractTransactionResponse;
+    await transaction.wait();
+    return transaction.hash;
+  }
+
   async depositCollateral(amount: bigint, address: string): Promise<string> {
     await this.approveIfNeeded("tETH", amount, address);
     const pool = await this.getLendingPool(address);
@@ -109,6 +123,35 @@ export class SepoliaProtocolService {
     const pool = await this.getLendingPool(address);
     const transaction = (await pool.borrow(
       amount,
+    )) as ContractTransactionResponse;
+    await transaction.wait();
+    return transaction.hash;
+  }
+
+  async previewLiquidation(repayAmount: bigint): Promise<LiquidationPreview> {
+    const pool = new Contract(
+      deployments.LendingPool,
+      lendingPoolAbi,
+      getEthereumProvider(),
+    );
+    const [collateralSeized, bonusValue] =
+      await pool.previewLiquidation(repayAmount);
+    return {
+      collateralSeized: collateralSeized as bigint,
+      bonusValue: bonusValue as bigint,
+    };
+  }
+
+  async liquidate(
+    borrower: string,
+    repayAmount: bigint,
+    address: string,
+  ): Promise<string> {
+    await this.approveIfNeeded("tUSDC", repayAmount, address);
+    const pool = await this.getLendingPool(address);
+    const transaction = (await pool.liquidate(
+      borrower,
+      repayAmount,
     )) as ContractTransactionResponse;
     await transaction.wait();
     return transaction.hash;
