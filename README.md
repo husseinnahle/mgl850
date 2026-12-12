@@ -25,8 +25,10 @@ Dans votre navigateur, ouvrez l’extension MetaMask et créez un compte de test
 
 1. Ouvrez l’application, cliquez sur **Connecter MetaMask**, puis autorisez l’accès au compte souhaité.
 2. Ouvrez **Faucet** et demandez des tUSDC et des tETH de test. Chaque demande est une transaction et nécessite de l’ETH Sepolia pour payer les frais de gaz.
-3. Utilisez **Prêter** pour déposer des tUSDC dans le pool ou **Emprunter** pour déposer du tETH comme garantie et emprunter des tUSDC.
-4. Consultez le tableau de bord pour voir votre position, les données du marché et les positions d’emprunt actives.
+3. Utilisez **Prêter** pour déposer des tUSDC dans le pool ou retirer une partie de votre dépôt, avec les intérêts générés.
+4. Utilisez **Emprunter** pour déposer du tETH comme garantie et emprunter des tUSDC.
+5. Utilisez **Liquider** pour consulter les positions liquidables et rembourser jusqu’à 50 % de la dette d’une position afin de recevoir sa garantie avec le bonus prévu.
+6. Consultez le tableau de bord pour voir votre position, les données du marché et les positions d’emprunt actives.
 
 ## Structure du dépôt
 
