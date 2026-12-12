@@ -72,6 +72,7 @@ function App() {
                 key={session.selectedAddress}
                 user={selectedAccount}
                 availableLiquidity={session.marketState.pool.availableLiquidity}
+                borrowRate={session.marketState.pool.borrowRate}
                 isSyncingSession={wallet.isSyncingSession}
                 onSyncSession={wallet.syncSession}
               />

@@ -12,11 +12,12 @@ import {
 } from "../services/BorrowingCalculator";
 import { priceOracle } from "../services/PriceOracle";
 import { protocolService } from "../services/ProtocolService";
-import { formatUsdFromCents } from "../utils/formatters";
+import { formatPercentage, formatUsdFromCents } from "../utils/formatters";
 
 type BorrowingProps = {
     user: User | undefined;
     availableLiquidity: bigint;
+    borrowRate: bigint;
     isSyncingSession: boolean;
     onSyncSession: () => Promise<void>;
 };
@@ -27,10 +28,12 @@ type BorrowingPreview = BorrowingQuote & {
 };
 
 const borrowingCalculator = new BorrowingCalculator(priceOracle);
+const WAD = 10n ** 18n;
 
 export function BorrowingPage({
     user,
     availableLiquidity,
+    borrowRate,
     isSyncingSession,
     onSyncSession,
 }: BorrowingProps) {
@@ -42,6 +45,9 @@ export function BorrowingPage({
     const collateralAsset = user?.portfolio.findAssetBySymbol("tETH") ?? null;
     const isFormDisabled = !user || !collateralAsset || isSyncingSession || isSending;
     const borrowedAmountUnits = TUSDC_ASSET.parseAmount(borrowedAmount);
+    const estimatedAnnualInterest = borrowedAmountUnits === null
+        ? 0n
+        : borrowedAmountUnits * borrowRate / WAD;
     const previewIsCurrent = preview?.quotedBorrowAmountUnits === borrowedAmountUnits;
     const currentPreview = previewIsCurrent ? preview : null;
     const requiredCollateralUnits = currentPreview?.requiredCollateralUnits ?? null;
@@ -212,6 +218,15 @@ export function BorrowingPage({
                         <div className="form-text">
                             Emprunt maximal :{" "}
                             {TUSDC_ASSET.withBalance(maximumBorrowUnits).toString()}
+                        </div>
+                        <div className="form-text mt-2">
+                            Taux d'emprunt annuel actuel : {formatPercentage(borrowRate)}.
+                            {borrowedAmountUnits !== null && (
+                                <>
+                                    {" "}Coût annuel estimé : environ{" "}
+                                    {TUSDC_ASSET.withBalance(estimatedAnnualInterest).toString()}.
+                                </>
+                            )}
                         </div>
                     </div>
 
