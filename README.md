@@ -30,6 +30,14 @@ Dans votre navigateur, ouvrez l’extension MetaMask et créez un compte de test
 5. Utilisez **Liquider** pour consulter les positions liquidables et rembourser jusqu’à 50 % de la dette d’une position afin de recevoir sa garantie avec le bonus prévu.
 6. Consultez le tableau de bord pour voir votre position, les données du marché et les positions d’emprunt actives.
 
+## Diagramme de classes
+
+Les diagrammes représentent les classes, interfaces et types principaux du dossier [`src/`](./src). Les composants React et les fonctions utilitaires ne sont pas inclus.
+
+- [Diagramme du modèle de domaine](./docs/domain-class-diagram.md)
+- [Diagramme de l’implémentation des contrats](./docs/contracts-class-diagram.md)
+- [Séquence d’emprunt contre une garantie tETH](./docs/borrowing-sequence-diagram.md)
+
 ## Structure du dépôt
 
 ```text
