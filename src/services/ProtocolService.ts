@@ -4,7 +4,6 @@ import {
 } from "ethers";
 import lendingPoolAbi from "../../contracts/abi/LendingPool.json";
 import testTokenAbi from "../../contracts/abi/TestToken.json";
-import deployments from "../../contracts/deployments/11155111.json";
 import type { AccountPosition } from "../models/AccountPosition";
 import { TETH_ASSET, TUSDC_ASSET } from "../models/Asset";
 import type { BorrowerPosition } from "../models/BorrowerPosition";
@@ -12,6 +11,10 @@ import type { LendingPoolState } from "../models/LendingPoolState";
 import type { MarketState } from "../models/MarketState";
 import { Portfolio } from "../models/Portfolio";
 import { getEthereumProvider } from "../utils/ethereumProvider";
+import {
+  NetworkConfigFactory,
+  type NetworkConfig,
+} from "./NetworkConfigFactory";
 import { transactionHistoryService } from "./TransactionHistoryService";
 
 export type LiquidationPreview = {
@@ -19,36 +22,36 @@ export type LiquidationPreview = {
   bonusValue: bigint;
 };
 
-export class SepoliaProtocolService {
-  private readonly chainId = BigInt(deployments.chainId);
-  private readonly chainName = "Sepolia";
-
-  private getTestToken(symbol: "tETH" | "tUSDC"): Contract {
-    const address = symbol === "tUSDC" ? deployments.tUSDC : deployments.tETH;
+export class ProtocolService {
+  private getTestToken(
+    symbol: "tETH" | "tUSDC",
+    config: NetworkConfig,
+  ): Contract {
+    const address = symbol === "tUSDC" ? config.tUSDC : config.tETH;
     return new Contract(address, testTokenAbi, getEthereumProvider());
   }
 
-  private async getLendingPool(address: string): Promise<Contract> {
+  private async getLendingPool(
+    address: string,
+    config: NetworkConfig,
+  ): Promise<Contract> {
     const provider = getEthereumProvider();
     const signer = await provider.getSigner(address);
-    return new Contract(deployments.LendingPool, lendingPoolAbi, signer);
+    return new Contract(config.LendingPool, lendingPoolAbi, signer);
   }
 
-  async assertSepolia(): Promise<void> {
-    const network = await getEthereumProvider().getNetwork();
-    if (network.chainId !== this.chainId) {
-      throw new Error(`Réseau incorrect. Connectez-vous à ${this.chainName}.`);
-    }
+  private getNetworkConfig(): Promise<NetworkConfig> {
+    return NetworkConfigFactory.forCurrentNetwork();
   }
 
   async getPortfolio(address: string): Promise<Portfolio> {
-    await this.assertSepolia();
+    const config = await this.getNetworkConfig();
     const [tEthBalance, usdcBalance, accountPosition, transactions] =
       await Promise.all([
-      this.getTestToken("tETH").balanceOf(address),
-      this.getTestToken("tUSDC").balanceOf(address),
-      this.getAccountPosition(address),
-      transactionHistoryService.getTransactionHistory(address),
+      this.getTestToken("tETH", config).balanceOf(address),
+      this.getTestToken("tUSDC", config).balanceOf(address),
+      this.readAccountPosition(address, config),
+      transactionHistoryService.getTransactionHistory(address, config),
     ]);
 
     return new Portfolio(
@@ -62,18 +65,19 @@ export class SepoliaProtocolService {
   }
 
   async getMarketState(): Promise<MarketState> {
+    const config = await this.getNetworkConfig();
     const [pool, borrowerPositions] = await Promise.all([
-      this.getPoolState(),
-      this.getBorrowerPositions(),
+      this.getPoolState(config),
+      this.getBorrowerPositions(config),
     ]);
     return { pool, borrowerPositions };
   }
 
   async faucet(symbol: "tETH" | "tUSDC", address: string): Promise<string> {
-    await this.assertSepolia();
+    const config = await this.getNetworkConfig();
     const provider = getEthereumProvider();
     const signer = await provider.getSigner(address);
-    const token = this.getTestToken(symbol);
+    const token = this.getTestToken(symbol, config);
     const tokenWithSigner = token.connect(signer) as Contract;
     const transaction =
       (await tokenWithSigner.faucet()) as ContractTransactionResponse;
@@ -82,8 +86,9 @@ export class SepoliaProtocolService {
   }
 
   async deposit(amount: bigint, address: string): Promise<string> {
-    await this.approveIfNeeded("tUSDC", amount, address);
-    const pool = await this.getLendingPool(address);
+    const config = await this.getNetworkConfig();
+    await this.approveIfNeeded("tUSDC", amount, address, config);
+    const pool = await this.getLendingPool(address, config);
     const transaction = (await pool.deposit(
       amount,
     )) as ContractTransactionResponse;
@@ -92,7 +97,8 @@ export class SepoliaProtocolService {
   }
 
   async withdraw(amount: bigint, address: string): Promise<string> {
-    const pool = await this.getLendingPool(address);
+    const config = await this.getNetworkConfig();
+    const pool = await this.getLendingPool(address, config);
     const transaction = (await pool.withdraw(
       amount,
     )) as ContractTransactionResponse;
@@ -101,8 +107,9 @@ export class SepoliaProtocolService {
   }
 
   async depositCollateral(amount: bigint, address: string): Promise<string> {
-    await this.approveIfNeeded("tETH", amount, address);
-    const pool = await this.getLendingPool(address);
+    const config = await this.getNetworkConfig();
+    await this.approveIfNeeded("tETH", amount, address, config);
+    const pool = await this.getLendingPool(address, config);
     const transaction = (await pool.depositCollateral(
       amount,
     )) as ContractTransactionResponse;
@@ -111,7 +118,8 @@ export class SepoliaProtocolService {
   }
 
   async withdrawCollateral(amount: bigint, address: string): Promise<string> {
-    const pool = await this.getLendingPool(address);
+    const config = await this.getNetworkConfig();
+    const pool = await this.getLendingPool(address, config);
     const transaction = (await pool.withdrawCollateral(
       amount,
     )) as ContractTransactionResponse;
@@ -120,7 +128,8 @@ export class SepoliaProtocolService {
   }
 
   async borrow(amount: bigint, address: string): Promise<string> {
-    const pool = await this.getLendingPool(address);
+    const config = await this.getNetworkConfig();
+    const pool = await this.getLendingPool(address, config);
     const transaction = (await pool.borrow(
       amount,
     )) as ContractTransactionResponse;
@@ -129,8 +138,9 @@ export class SepoliaProtocolService {
   }
 
   async previewLiquidation(repayAmount: bigint): Promise<LiquidationPreview> {
+    const config = await this.getNetworkConfig();
     const pool = new Contract(
-      deployments.LendingPool,
+      config.LendingPool,
       lendingPoolAbi,
       getEthereumProvider(),
     );
@@ -147,8 +157,9 @@ export class SepoliaProtocolService {
     repayAmount: bigint,
     address: string,
   ): Promise<string> {
-    await this.approveIfNeeded("tUSDC", repayAmount, address);
-    const pool = await this.getLendingPool(address);
+    const config = await this.getNetworkConfig();
+    await this.approveIfNeeded("tUSDC", repayAmount, address, config);
+    const pool = await this.getLendingPool(address, config);
     const transaction = (await pool.liquidate(
       borrower,
       repayAmount,
@@ -161,27 +172,35 @@ export class SepoliaProtocolService {
     symbol: "tETH" | "tUSDC",
     amount: bigint,
     address: string,
+    config: NetworkConfig,
   ): Promise<void> {
-    await this.assertSepolia();
     const signer = await getEthereumProvider().getSigner(address);
-    const token = this.getTestToken(symbol);
+    const token = this.getTestToken(symbol, config);
     const allowance = (await token.allowance(
       address,
-      deployments.LendingPool,
+      config.LendingPool,
     )) as bigint;
 
     if (allowance >= amount) return;
 
     const approval = (await (token.connect(signer) as Contract).approve(
-      deployments.LendingPool,
+      config.LendingPool,
       amount,
     )) as ContractTransactionResponse;
     await approval.wait();
   }
 
   async getAccountPosition(address: string): Promise<AccountPosition> {
+    const config = await this.getNetworkConfig();
+    return this.readAccountPosition(address, config);
+  }
+
+  private async readAccountPosition(
+    address: string,
+    config: NetworkConfig,
+  ): Promise<AccountPosition> {
     const pool = new Contract(
-      deployments.LendingPool,
+      config.LendingPool,
       lendingPoolAbi,
       getEthereumProvider(),
     );
@@ -202,9 +221,11 @@ export class SepoliaProtocolService {
     };
   }
 
-  private async getPoolState(): Promise<LendingPoolState> {
+  private async getPoolState(
+    config: NetworkConfig,
+  ): Promise<LendingPoolState> {
     const pool = new Contract(
-      deployments.LendingPool,
+      config.LendingPool,
       lendingPoolAbi,
       getEthereumProvider(),
     );
@@ -223,9 +244,11 @@ export class SepoliaProtocolService {
     };
   }
 
-  private async getBorrowerPositions(): Promise<BorrowerPosition[]> {
+  private async getBorrowerPositions(
+    config: NetworkConfig,
+  ): Promise<BorrowerPosition[]> {
     const pool = new Contract(
-      deployments.LendingPool,
+      config.LendingPool,
       lendingPoolAbi,
       getEthereumProvider(),
     );
@@ -233,11 +256,11 @@ export class SepoliaProtocolService {
     return Promise.all(
       addresses.map(async (address) => ({
         address,
-        position: await this.getAccountPosition(address),
+        position: await this.readAccountPosition(address, config),
       })),
     );
   }
 
 }
 
-export const protocolService = new SepoliaProtocolService();
+export const protocolService = new ProtocolService();

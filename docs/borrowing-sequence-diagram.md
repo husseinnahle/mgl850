@@ -7,7 +7,7 @@ sequenceDiagram
     autonumber
     actor Utilisateur
     participant Page as BorrowingPage
-    participant Service as SepoliaProtocolService
+    participant Service as ProtocolService
     participant Pool as LendingPool
     participant tETH as tETH
     participant tUSDC as tUSDC

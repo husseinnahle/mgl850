@@ -74,7 +74,8 @@ classDiagram
         +supplyRate(u) uint256
     }
 
-    class SepoliaProtocolService {
+    class ProtocolService {
+        <<TypeScript>>
         +getPortfolio(address) Portfolio
         +getMarketState() MarketState
         +deposit(amount, address) string
@@ -84,12 +85,18 @@ classDiagram
         +liquidate(borrower, repayAmount, address) string
     }
 
+    class NetworkConfigFactory {
+        <<TypeScript>>
+        +forChainId(chainId) NetworkConfig
+        +forCurrentNetwork() NetworkConfig
+    }
+
     RWANFT "1" *-- "*" Asset
     LendingPool "1" *-- "*" RwaPosition
     LendingPool "1" *-- "*" AccountPosition
     LendingPool --> PriceOracle
     LendingPool --> InterestRateModel
-    LendingPool --> RWANFT
     PriceOracle --> RWANFT
-    SepoliaProtocolService --> LendingPool
+    ProtocolService --> LendingPool
+    ProtocolService --> NetworkConfigFactory
 ```

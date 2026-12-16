@@ -7,11 +7,11 @@ import {
 } from "ethers";
 import lendingPoolAbi from "../../contracts/abi/LendingPool.json";
 import testTokenAbi from "../../contracts/abi/TestToken.json";
-import deployments from "../../contracts/deployments/11155111.json";
 import { TETH_ASSET, TUSDC_ASSET } from "../models/Asset";
 import { ChainTransaction } from "../models/Transaction";
 import type { TransactionLabel } from "../models/types";
 import { getEthereumProvider } from "../utils/ethereumProvider";
+import type { NetworkConfig } from "./NetworkConfigFactory";
 
 export class TransactionHistoryService {
   private readonly lendingPoolInterface = new Interface(lendingPoolAbi);
@@ -19,15 +19,16 @@ export class TransactionHistoryService {
 
   async getTransactionHistory(
     address: string,
+    config: NetworkConfig,
   ): Promise<ChainTransaction[]> {
     const provider = getEthereumProvider();
 
     const latestBlock = await provider.getBlockNumber();
     const userTopic = zeroPadValue(address, 32);
-    const poolLogs = await this.getPoolLogs(userTopic, latestBlock);
+    const poolLogs = await this.getPoolLogs(userTopic, latestBlock, config);
     const [liquidationTransactions, faucetTransactions] = await Promise.all([
-      this.getLiquidationTransactions(address, userTopic, latestBlock),
-      this.getFaucetTransactions(address, userTopic, latestBlock),
+      this.getLiquidationTransactions(address, userTopic, latestBlock, config),
+      this.getFaucetTransactions(address, userTopic, latestBlock, config),
     ]);
 
     const poolTransactions = poolLogs
@@ -122,12 +123,14 @@ export class TransactionHistoryService {
   private async getPoolLogs(
     userTopic: string,
     latestBlock: number,
+    config: NetworkConfig,
   ): Promise<Log[]> {
     const eventTopics = await this.getPoolEvents();
     return this.getLogsInChunks(
-      deployments.LendingPool,
+      config.LendingPool,
       [eventTopics, userTopic],
       latestBlock,
+      config,
     );
   }
 
@@ -135,6 +138,7 @@ export class TransactionHistoryService {
     address: string,
     userTopic: string,
     latestBlock: number,
+    config: NetworkConfig,
   ): Promise<ChainTransaction[]> {
     const liquidatedEvent = this.lendingPoolInterface.getEvent("Liquidated");
     if (!liquidatedEvent) {
@@ -143,14 +147,16 @@ export class TransactionHistoryService {
 
     const [asLiquidator, asBorrower] = await Promise.all([
       this.getLogsInChunks(
-        deployments.LendingPool,
+        config.LendingPool,
         [liquidatedEvent.topicHash, userTopic],
         latestBlock,
+        config,
       ),
       this.getLogsInChunks(
-        deployments.LendingPool,
+        config.LendingPool,
         [liquidatedEvent.topicHash, null, userTopic],
         latestBlock,
+        config,
       ),
     ]);
 
@@ -175,6 +181,7 @@ export class TransactionHistoryService {
     address: string,
     userTopic: string,
     latestBlock: number,
+    config: NetworkConfig,
   ): Promise<ChainTransaction[]> {
     const transferEvent = this.testTokenInterface.getEvent("Transfer");
     if (!transferEvent) {
@@ -187,8 +194,8 @@ export class TransactionHistoryService {
       userTopic,
     ];
     const [usdcLogs, ethLogs] = await Promise.all([
-      this.getLogsInChunks(deployments.tUSDC, filter, latestBlock),
-      this.getLogsInChunks(deployments.tETH, filter, latestBlock),
+      this.getLogsInChunks(config.tUSDC, filter, latestBlock, config),
+      this.getLogsInChunks(config.tETH, filter, latestBlock, config),
     ]);
 
     return [
@@ -215,10 +222,11 @@ export class TransactionHistoryService {
     address: string,
     topics: Filter["topics"],
     latestBlock: number,
+    config: NetworkConfig,
   ): Promise<Log[]> {
     const provider = getEthereumProvider();
     const logs: Log[] = [];
-    const firstBlock = deployments.deployBlock;
+    const firstBlock = config.deployBlock;
     const maxRange = 9_000;
     for (
       let fromBlock = firstBlock;

@@ -1,8 +1,8 @@
 import type { TokenSymbol } from "../models/Asset";
 import { Contract } from "ethers";
 import priceOracleAbi from "../../contracts/abi/PriceOracle.json";
-import deployments from "../../contracts/deployments/11155111.json";
 import { getEthereumProvider } from "../utils/ethereumProvider";
+import { NetworkConfigFactory } from "./NetworkConfigFactory";
 
 export type PriceData = {
     priceInCents: bigint;
@@ -15,23 +15,21 @@ export interface PriceOracle {
     getPriceInCents(asset: TokenSymbol): Promise<bigint>;
 }
 
-export class SepoliaPriceOracle implements PriceOracle {
-    private getContract(): Contract {
+export class OnchainPriceOracle implements PriceOracle {
+    private getContract(address: string): Contract {
         return new Contract(
-            deployments.PriceOracle,
+            address,
             priceOracleAbi,
             getEthereumProvider(),
         );
     }
 
-    private getTokenAddress(asset: TokenSymbol): string {
-        return asset === "tUSDC" ? deployments.tUSDC : deployments.tETH;
-    }
-
     async getPriceData(asset: TokenSymbol): Promise<PriceData> {
-        const oracle = this.getContract();
+        const config = await NetworkConfigFactory.forCurrentNetwork();
+        const oracle = this.getContract(config.PriceOracle);
+        const tokenAddress = asset === "tUSDC" ? config.tUSDC : config.tETH;
         const [price, updatedAt, valid] = await oracle.priceData(
-            this.getTokenAddress(asset),
+            tokenAddress,
         );
 
         return {
@@ -47,4 +45,4 @@ export class SepoliaPriceOracle implements PriceOracle {
     }
 }
 
-export const priceOracle = new SepoliaPriceOracle();
+export const priceOracle = new OnchainPriceOracle();
