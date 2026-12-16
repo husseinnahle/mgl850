@@ -23,6 +23,17 @@ export type LiquidationPreview = {
 };
 
 export class ProtocolService {
+  private static instance: ProtocolService | undefined;
+
+  private constructor() {}
+
+  static getInstance(): ProtocolService {
+    if (!ProtocolService.instance) {
+      ProtocolService.instance = new ProtocolService();
+    }
+    return ProtocolService.instance;
+  }
+
   private getTestToken(
     symbol: "tETH" | "tUSDC",
     config: NetworkConfig,
@@ -263,4 +274,4 @@ export class ProtocolService {
 
 }
 
-export const protocolService = new ProtocolService();
+export const protocolService = ProtocolService.getInstance();

@@ -76,6 +76,7 @@ classDiagram
 
     class ProtocolService {
         <<TypeScript>>
+        +getInstance() ProtocolService
         +getPortfolio(address) Portfolio
         +getMarketState() MarketState
         +deposit(amount, address) string
