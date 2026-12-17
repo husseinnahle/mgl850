@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type SubmitEvent } from "react";
+import { BalancePercentageButtons } from "./BalancePercentageButtons";
 import { useTimedMessage } from "../hooks/useTimedMessage";
 import { TETH_ASSET, TUSDC_ASSET } from "../models/Asset";
 import type { BorrowerPosition } from "../models/BorrowerPosition";
@@ -11,6 +12,7 @@ import {
     formatAddress,
     formatUsdFromCents,
 } from "../utils/formatters";
+import { minBigInt } from "./lending/lendingCalculations";
 
 type LiquidationPageProps = {
     user: User | undefined;
@@ -58,6 +60,10 @@ export function LiquidationPage({
     const repayAmountUnits = TUSDC_ASSET.parseAmount(repayAmount);
     const maximumRepayUnits = selectedPosition?.position.maxLiquidationRepay ?? 0n;
     const maximumRepay = TUSDC_ASSET.withBalance(maximumRepayUnits);
+    const selectableRepayUnits = repaymentAsset
+        ? minBigInt(maximumRepayUnits, repaymentAsset.balance)
+        : 0n;
+    const selectableRepayAsset = TUSDC_ASSET.withBalance(selectableRepayUnits);
     const exceedsMaximum = repayAmountUnits !== null
         && repayAmountUnits > maximumRepayUnits;
     const exceedsBalance = repayAmountUnits !== null
@@ -271,6 +277,17 @@ export function LiquidationPage({
                             <div className="form-text">
                                 Maximum : {maximumRepay.toString()} (50 % de la dette).
                             </div>
+                            <BalancePercentageButtons
+                                asset={selectableRepayAsset}
+                                disabled={isFormDisabled || selectableRepayUnits === 0n}
+                                onSelect={(percentage) => {
+                                    setRepayAmount(
+                                        selectableRepayAsset.atPercentage(percentage).formatBalance(),
+                                    );
+                                    setPreview(null);
+                                    setMessage("");
+                                }}
+                            />
                         </div>
 
                         {currentPreview && (
