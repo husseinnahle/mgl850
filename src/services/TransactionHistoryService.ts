@@ -164,6 +164,14 @@ export class TransactionHistoryService {
       const parsed = this.lendingPoolInterface.parseLog(log);
       if (!parsed) return [];
 
+      const liquidator = parsed.args[0] as string;
+      const borrower = parsed.args[1] as string;
+      const repaid = TUSDC_ASSET.withBalance(parsed.args[2] as bigint).toString();
+      const collateral = TETH_ASSET.withBalance(parsed.args[3] as bigint).toString();
+      const details = liquidator.toLowerCase() === address.toLowerCase()
+        ? `Vous avez liquidé ${borrower} : ${repaid} remboursés, ${collateral} reçus`
+        : `Votre position a été liquidée : ${repaid} remboursés, ${collateral} remis au liquidateur`;
+
       return [
         new ChainTransaction(
           log.transactionHash,
@@ -171,7 +179,7 @@ export class TransactionHistoryService {
           address,
           log.blockNumber,
           log.index,
-          `Liquidation de ${parsed.args[1]} : ${TUSDC_ASSET.withBalance(parsed.args[2] as bigint).toString()} remboursés`,
+          details,
         ),
       ];
     });
